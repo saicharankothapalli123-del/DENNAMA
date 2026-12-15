@@ -1,0 +1,134 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --dcpl-bg-mobile: url('/assets/aistudio/background_27e871dd.jpg');
+  --dcpl-bg-desktop: url('/assets/aistudio/IMG-20261212-WA0154_4309b9db.jpg');
+  --dcpl-bg-overlay-opacity: 0.74;
+  --dcpl-accent: #f59e0b;
+  --font-display: 'Barlow Condensed', system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  background-color: #070b18;
+  color: #f1f5f9;
+  overflow-x: clip;
+  max-width: 100vw;
+  min-height: 100dvh;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: 0.015em;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================== MANDATORY RESPONSIVE BACKGROUND SYSTEM ====================
+   Automatically switches via CSS media queries between the Mobile/Android image
+   and Laptop/Desktop image immediately on resize or orientation change.
+   Never uses desktop image on mobile or mobile image on desktop. */
+
+.dcpl-responsive-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-color: #070b18;
+  background-repeat: no-repeat;
+  background-size: cover;
+  /* Mobile / Android phones & smaller viewports */
+  background-image: var(--dcpl-bg-mobile);
+  background-position: center bottom;
+  will-change: opacity;
+}
+
+@media (min-width: 768px) {
+  .dcpl-responsive-backdrop {
+    /* Laptop / Desktop larger screens */
+    background-image: var(--dcpl-bg-desktop);
+    background-position: center center;
+    background-size: cover;
+  }
+}
+
+/* Measured contrast scrim keeping stadium artwork subtly visible while guaranteeing WCAG AA text contrast */
+.dcpl-backdrop-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(7, 11, 24, calc(var(--dcpl-bg-overlay-opacity) + 0.08)) 0%,
+    rgba(7, 11, 24, var(--dcpl-bg-overlay-opacity)) 45%,
+    rgba(7, 11, 24, calc(var(--dcpl-bg-overlay-opacity) + 0.14)) 100%
+  );
+}
+
+/* Stadium surface glass panels — single elevation depth, hairline border */
+.dcpl-surface {
+  background-color: rgba(11, 17, 34, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.dcpl-surface-solid {
+  background-color: #0c1328;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* Text-only Player Career, Rankings & Champions glassmorphism cards (dark navy + electric blue accent) */
+.dcpl-career-card {
+  background: linear-gradient(155deg, rgba(10, 18, 38, 0.9) 0%, rgba(6, 10, 22, 0.94) 100%);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(56, 189, 248, 0.18);
+  box-shadow: 0 10px 30px -18px rgba(14, 165, 233, 0.25);
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+
+.dcpl-career-card:hover {
+  border-color: rgba(56, 189, 248, 0.42);
+  box-shadow: 0 14px 36px -16px rgba(14, 165, 233, 0.36);
+}
+
+.dcpl-electric-hero {
+  background: linear-gradient(135deg, rgba(8, 20, 46, 0.94) 0%, rgba(7, 11, 24, 0.96) 55%, rgba(12, 29, 58, 0.9) 100%);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-shadow: 0 16px 40px -20px rgba(14, 165, 233, 0.38);
+}
+
+/* Android / iOS safe area utilities */
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Smooth reduced-motion compliant transitions */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

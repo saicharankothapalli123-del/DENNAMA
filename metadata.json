@@ -1,0 +1,6 @@
+{
+  "name": "DCPL",
+  "description": "DCPL Cricket Tournament Management — Installable Progressive Web App with live scoring, points tables, player analytics, season history, and Firebase sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

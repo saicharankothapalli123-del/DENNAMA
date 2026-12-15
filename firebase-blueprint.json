@@ -1,0 +1,587 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user account profile with strict PII isolation and role boundary.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["user", "admin"] },
+        "favoriteTeamId": { "type": "string", "maxLength": 128 },
+        "notificationsEnabled": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "notificationsEnabled", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator role assignment document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "grantedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "Season": {
+      "title": "Season",
+      "description": "DCPL tournament season with historical champion metadata.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "year": { "type": "number" },
+        "status": { "type": "string", "enum": ["upcoming", "active", "completed"] },
+        "oversPerInnings": { "type": "number" },
+        "championTeamId": { "type": "string", "maxLength": 128 },
+        "runnerUpTeamId": { "type": "string", "maxLength": 128 },
+        "mvpPlayerId": { "type": "string", "maxLength": 128 },
+        "startDate": { "type": "string", "maxLength": 32 },
+        "endDate": { "type": "string", "maxLength": 32 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "year", "status", "oversPerInnings", "createdAt", "updatedAt"]
+    },
+    "Team": {
+      "title": "Team",
+      "description": "Cricket franchise or squad belonging to a tournament season.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "shortName": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "primaryColor": { "type": "string", "maxLength": 20 },
+        "secondaryColor": { "type": "string", "maxLength": 20 },
+        "logoUrl": { "type": "string", "maxLength": 600 },
+        "captainName": { "type": "string", "maxLength": 80 },
+        "homeGround": { "type": "string", "maxLength": 100 },
+        "titlesCount": { "type": "number" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "seasonId", "name", "shortName", "primaryColor", "createdAt", "updatedAt"]
+    },
+    "Player": {
+      "title": "Player",
+      "description": "Registered tournament player linked to a team, season, and permanent career profile.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "careerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "role": { "type": "string", "enum": ["batsman", "bowler", "all-rounder", "wicket-keeper"] },
+        "battingStyle": { "type": "string", "maxLength": 60 },
+        "bowlingStyle": { "type": "string", "maxLength": 60 },
+        "jerseyNumber": { "type": "number" },
+        "photoUrl": { "type": "string", "maxLength": 600 },
+        "bio": { "type": "string", "maxLength": 300 },
+        "hatTricks": { "type": "number" },
+        "isHallOfFame": { "type": "boolean" },
+        "hallOfFameNote": { "type": "string", "maxLength": 240 },
+        "status": { "type": "string", "enum": ["Active", "Retired", "Left DCPL", "Inactive", "Suspended"] },
+        "statusUpdatedAt": { "type": "string", "maxLength": 40 },
+        "statusReason": { "type": "string", "maxLength": 240 },
+        "statusHistory": { "type": "array" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "seasonId", "teamId", "name", "role", "createdAt", "updatedAt"]
+    },
+    "Match": {
+      "title": "Match",
+      "description": "Official DCPL cricket match with live innings scores, scorecard details, and status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchNumber": { "type": "number" },
+        "stage": { "type": "string", "enum": ["league", "qualifier1", "eliminator", "qualifier2", "final"] },
+        "teamAId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teamBId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "venue": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "scheduledAt": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["scheduled", "live", "completed", "cancelled"] },
+        "oversLimit": { "type": "number" },
+        "tossWinnerId": { "type": "string", "maxLength": 128 },
+        "tossDecision": { "type": "string", "enum": ["bat", "bowl", ""] },
+        "winnerTeamId": { "type": "string", "maxLength": 128 },
+        "resultSummary": { "type": "string", "maxLength": 200 },
+        "manOfTheMatchId": { "type": "string", "maxLength": 128 },
+        "inningsA": { "type": "object" },
+        "inningsB": { "type": "object" },
+        "recentBalls": { "type": "array" },
+        "lastUpdatedAt": { "type": "string", "maxLength": 40 },
+        "publishedBy": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "seasonId", "matchNumber", "stage", "teamAId", "teamBId", "venue", "scheduledAt", "status", "oversLimit", "createdAt", "updatedAt"]
+    },
+    "Performance": {
+      "title": "Performance",
+      "description": "Individual player batting, bowling, and fielding statistics for a specific match.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "playerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "runs": { "type": "number" },
+        "ballsFaced": { "type": "number" },
+        "fours": { "type": "number" },
+        "sixes": { "type": "number" },
+        "dismissal": { "type": "string", "maxLength": 100 },
+        "oversBowled": { "type": "number" },
+        "runsConceded": { "type": "number" },
+        "wickets": { "type": "number" },
+        "maidens": { "type": "number" },
+        "catches": { "type": "number" },
+        "stumpings": { "type": "number" },
+        "runOuts": { "type": "number" },
+        "hatTricks": { "type": "number" },
+        "playerOfTheMatch": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "matchId", "seasonId", "teamId", "playerId", "runs", "ballsFaced", "oversBowled", "runsConceded", "wickets", "createdAt", "updatedAt"]
+    },
+    "Standing": {
+      "title": "Standing",
+      "description": "Calculated points table standing for a team in a given season.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teamName": { "type": "string", "maxLength": 80 },
+        "played": { "type": "number" },
+        "won": { "type": "number" },
+        "lost": { "type": "number" },
+        "tied": { "type": "number" },
+        "noResult": { "type": "number" },
+        "points": { "type": "number" },
+        "netRunRate": { "type": "number" },
+        "runsScored": { "type": "number" },
+        "oversFaced": { "type": "number" },
+        "runsConceded": { "type": "number" },
+        "oversBowled": { "type": "number" },
+        "form": { "type": "array" },
+        "manualOverride": { "type": "boolean" },
+        "manualNote": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "seasonId", "teamId", "played", "won", "lost", "points", "netRunRate", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Official tournament bulletin, schedule update, or season announcement.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 3, "maxLength": 2000 },
+        "category": { "type": "string", "enum": ["general", "schedule", "result", "season", "important"] },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "pinned": { "type": "boolean" },
+        "publishedBy": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "body", "category", "pinned", "createdAt", "updatedAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Broadcast tournament notification stored for the in-app Notification Centre.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "type": { "type": "string", "enum": ["new_match", "schedule_change", "cancellation", "live_update", "match_result", "announcement", "new_season", "important"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "body": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "targetPath": { "type": "string", "maxLength": 200 },
+        "matchId": { "type": "string", "maxLength": 128 },
+        "seasonId": { "type": "string", "maxLength": 128 },
+        "dedupeKey": { "type": "string", "maxLength": 160 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "type", "title", "body", "targetPath", "dedupeKey", "createdAt"]
+    },
+    "PushSubscriptionRecord": {
+      "title": "PushSubscriptionRecord",
+      "description": "Web Push / FCM subscription owned by a single authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "endpoint": { "type": "string", "minLength": 10, "maxLength": 1000 },
+        "keys": { "type": "object" },
+        "enabled": { "type": "boolean" },
+        "topics": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "uid", "endpoint", "enabled", "createdAt", "updatedAt"]
+    },
+    "SiteSetting": {
+      "title": "SiteSetting",
+      "description": "Publicly readable, admin-managed site configuration (backgrounds, branding, rules).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mobileBackgroundUrl": { "type": "string", "maxLength": 2000 },
+        "desktopBackgroundUrl": { "type": "string", "maxLength": 2000 },
+        "defaultMobileBackgroundUrl": { "type": "string", "maxLength": 500 },
+        "defaultDesktopBackgroundUrl": { "type": "string", "maxLength": 500 },
+        "overlayOpacity": { "type": "number" },
+        "appName": { "type": "string", "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "primaryColor": { "type": "string", "maxLength": 24 },
+        "accentColor": { "type": "string", "maxLength": 24 },
+        "logoUrl": { "type": "string", "maxLength": 1000 },
+        "bannerUrl": { "type": "string", "maxLength": 1000 },
+        "activeSeasonId": { "type": "string", "maxLength": 128 },
+        "homepageSections": { "type": "object" },
+        "pwaInstallHeadline": { "type": "string", "maxLength": 120 },
+        "pwaInstallNote": { "type": "string", "maxLength": 300 },
+        "rulesSections": { "type": "array" },
+        "demoCleared": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Append-only audit trail for administrative mutations.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "entityType": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorEmail", "action", "entityType", "entityId", "summary", "createdAt"]
+    },
+    "BackupSnapshot": {
+      "title": "BackupSnapshot",
+      "description": "Admin-only tournament database backup metadata and compact manifest.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "label": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "seasonCount": { "type": "number" },
+        "teamCount": { "type": "number" },
+        "matchCount": { "type": "number" },
+        "createdBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "label", "seasonCount", "teamCount", "matchCount", "createdBy", "createdAt"]
+    },
+    "DuoTeam": {
+      "title": "DuoTeam",
+      "description": "Combined Duo Championship team (1 unique team consisting of exactly 2 individual players).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "shortName": { "type": "string", "minLength": 2, "maxLength": 8 },
+        "primaryColor": { "type": "string", "minLength": 3, "maxLength": 20 },
+        "player1Name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "player2Name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "homeGround": { "type": "string", "maxLength": 100 },
+        "logoUrl": { "type": "string", "maxLength": 600 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "seasonId", "name", "shortName", "primaryColor", "player1Name", "player2Name", "createdAt", "updatedAt"]
+    },
+    "DuoMatch": {
+      "title": "DuoMatch",
+      "description": "Individual Duo Championship match with assigned Player 1/Player 2 per duo team and simplified scoring.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchNumber": { "type": "number" },
+        "stage": { "type": "string", "enum": ["league", "qualifier1", "eliminator", "qualifier2", "final"] },
+        "duoTeamAId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "duoTeamBId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "teamAPlayerSlot": { "type": "number", "enum": [1, 2] },
+        "teamAPlayerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "teamBPlayerSlot": { "type": "number", "enum": [1, 2] },
+        "teamBPlayerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "venue": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "scheduledAt": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "cancelled"] },
+        "oversLimit": { "type": "number" },
+        "winnerTeamId": { "type": "string", "maxLength": 128 },
+        "resultSummary": { "type": "string", "maxLength": 200 },
+        "inningsA": { "type": "object" },
+        "inningsB": { "type": "object" },
+        "lastUpdatedAt": { "type": "string", "maxLength": 40 },
+        "publishedBy": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "seasonId", "matchNumber", "stage", "duoTeamAId", "duoTeamBId", "teamAPlayerSlot", "teamAPlayerName", "teamBPlayerSlot", "teamBPlayerName", "venue", "scheduledAt", "status", "oversLimit", "createdAt", "updatedAt"]
+    },
+    "DuoStanding": {
+      "title": "DuoStanding",
+      "description": "Separate Duo Championship points table row (strictly 1 row per combined Duo Team).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "duoTeamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "duoTeamName": { "type": "string", "maxLength": 80 },
+        "player1Name": { "type": "string", "maxLength": 80 },
+        "player2Name": { "type": "string", "maxLength": 80 },
+        "played": { "type": "number" },
+        "won": { "type": "number" },
+        "lost": { "type": "number" },
+        "tied": { "type": "number" },
+        "noResult": { "type": "number" },
+        "points": { "type": "number" },
+        "netRunRate": { "type": "number" },
+        "runsScored": { "type": "number" },
+        "oversFaced": { "type": "number" },
+        "runsConceded": { "type": "number" },
+        "oversBowled": { "type": "number" },
+        "form": { "type": "array" },
+        "manualOverride": { "type": "boolean" },
+        "manualNote": { "type": "string", "maxLength": 200 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "seasonId", "duoTeamId", "played", "won", "lost", "points", "netRunRate", "updatedAt"]
+    },
+    "SeasonAward": {
+      "title": "SeasonAward",
+      "description": "Permanent tournament award winner record (Player of the Season, Orange Cap, Purple Cap, Best Batsman, Best Bowler, Emerging Player, or Custom Award).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "seasonNumber": { "type": "number" },
+        "year": { "type": "number" },
+        "awardType": { "type": "string", "maxLength": 60 },
+        "playerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "careerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "playerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "teamName": { "type": "string", "maxLength": 80 },
+        "runs": { "type": "number" },
+        "wickets": { "type": "number" },
+        "matchesPlayed": { "type": "number" },
+        "winPercentage": { "type": "number" },
+        "description": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "published": { "type": "boolean" },
+        "publishedBy": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "seasonId", "seasonName", "seasonNumber", "year", "playerId", "careerId", "playerName", "runs", "wickets", "matchesPlayed", "winPercentage", "description", "published", "createdAt", "updatedAt"]
+    },
+    "ManualPlayerStat": {
+      "title": "ManualPlayerStat",
+      "description": "Admin-managed manual player statistics and optional ranking/rating overrides per season or career total.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "careerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "playerId": { "type": "string", "maxLength": 128 },
+        "playerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "teamName": { "type": "string", "maxLength": 80 },
+        "matchesPlayed": { "type": "number" },
+        "matchesWon": { "type": "number" },
+        "matchesLost": { "type": "number" },
+        "runs": { "type": "number" },
+        "wickets": { "type": "number" },
+        "battingAverage": { "type": "number" },
+        "strikeRate": { "type": "number" },
+        "bowlingAverage": { "type": "number" },
+        "economyRate": { "type": "number" },
+        "highestScore": { "type": "number" },
+        "highestScoreNotOut": { "type": "boolean" },
+        "bestBowlingWickets": { "type": "number" },
+        "bestBowlingRuns": { "type": "number" },
+        "playerOfTheMatchAwards": { "type": "number" },
+        "hatTricks": { "type": "number" },
+        "fifties": { "type": "number" },
+        "hundreds": { "type": "number" },
+        "catches": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "overrideAutoCalc": { "type": "boolean" },
+        "manualRankOverride": { "type": "number" },
+        "manualRatingOverride": { "type": "number" },
+        "isDemo": { "type": "boolean" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "careerId", "playerName", "seasonId", "seasonName", "matchesPlayed", "matchesWon", "matchesLost", "runs", "wickets", "highestScore", "highestScoreNotOut", "bestBowlingWickets", "bestBowlingRuns", "playerOfTheMatchAwards", "hatTricks", "fifties", "hundreds", "catches", "overrideAutoCalc", "createdAt", "updatedAt"]
+    },
+    "ChampionRecord": {
+      "title": "ChampionRecord",
+      "description": "Permanent historical record of a DCPL season championship winner.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "seasonName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "seasonNumber": { "type": "number" },
+        "year": { "type": "number" },
+        "competition": { "type": "string", "enum": ["normal", "duo"] },
+        "championTeamId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "championTeamName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "championPlayers": { "type": "array" },
+        "runnerUpTeamName": { "type": "string", "maxLength": 80 },
+        "notes": { "type": "string", "maxLength": 400 },
+        "confirmed": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "publishedBy": { "type": "string", "maxLength": 128 },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "seasonId", "seasonName", "seasonNumber", "year", "competition", "championTeamId", "championTeamName", "championPlayers", "confirmed", "published", "createdAt", "updatedAt"]
+    },
+    "RecentUpdate": {
+      "title": "RecentUpdate",
+      "description": "Admin-only change history with snapshots enabling real database Undo, Restore, and Status Revert.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "action": { "type": "string", "enum": ["create", "update", "delete", "status_change", "import", "restore", "revert"] },
+        "entityType": { "type": "string", "enum": ["season", "team", "duoTeam", "player", "match", "duoMatch", "performance", "manualPlayerStat", "standing", "duoStanding", "champion", "seasonAward", "announcement", "import_batch"] },
+        "entityId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "recordName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 400 },
+        "collectionName": { "type": "string", "enum": ["seasons", "teams", "duoTeams", "players", "matches", "duoMatches", "performances", "manualPlayerStats", "standings", "duoStandings", "champions", "seasonAwards", "announcements", "multi"] },
+        "actorName": { "type": "string", "minLength": 2, "maxLength": 128 },
+        "canUndo": { "type": "boolean" },
+        "undone": { "type": "boolean" },
+        "undoneAt": { "type": "string", "maxLength": 40 },
+        "beforeSnapshot": { "type": "object" },
+        "afterSnapshot": { "type": "object" },
+        "batchDocRefs": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "action", "entityType", "entityId", "recordName", "summary", "collectionName", "actorName", "canUndo", "undone", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles (owner or admin only)."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator membership registry."
+    },
+    "/seasons/{seasonId}": {
+      "schema": { "$ref": "#/entities/Season" },
+      "description": "Season configurations and historical winners."
+    },
+    "/teams/{teamId}": {
+      "schema": { "$ref": "#/entities/Team" },
+      "description": "Normal DCPL teams (1 Team = 1 Player) scoped by seasonId."
+    },
+    "/duoTeams/{duoTeamId}": {
+      "schema": { "$ref": "#/entities/DuoTeam" },
+      "description": "Separate Duo Championship combined teams (1 Team = 2 Players) scoped by seasonId."
+    },
+    "/players/{playerId}": {
+      "schema": { "$ref": "#/entities/Player" },
+      "description": "Legacy tournament players archive linked to teamId and seasonId."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/Match" },
+      "description": "Normal DCPL scheduled, completed, and cancelled matches."
+    },
+    "/duoMatches/{duoMatchId}": {
+      "schema": { "$ref": "#/entities/DuoMatch" },
+      "description": "Separate Duo Championship individual matches with Player 1/Player 2 assignment."
+    },
+    "/performances/{performanceId}": {
+      "schema": { "$ref": "#/entities/Performance" },
+      "description": "Per-match player scorecards with deterministic matchId_playerId IDs."
+    },
+    "/manualPlayerStats/{statId}": {
+      "schema": { "$ref": "#/entities/ManualPlayerStat" },
+      "description": "Admin-managed manual player statistics and ranking/rating overrides per season or career total."
+    },
+    "/standings/{standingId}": {
+      "schema": { "$ref": "#/entities/Standing" },
+      "description": "Calculated Normal DCPL points table standings per season and team."
+    },
+    "/duoStandings/{standingId}": {
+      "schema": { "$ref": "#/entities/DuoStanding" },
+      "description": "Calculated Duo Championship points table standings per season and combined duo team."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Official DCPL announcements."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "In-app notification centre feed."
+    },
+    "/pushSubscriptions/{subId}": {
+      "schema": { "$ref": "#/entities/PushSubscriptionRecord" },
+      "description": "Owner-isolated push notification subscriptions."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/SiteSetting" },
+      "description": "Global site branding, responsive background URLs, and rules."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable admin audit logs."
+    },
+    "/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/BackupSnapshot" },
+      "description": "Admin backup snapshot records."
+    },
+    "/seasonAwards/{awardId}": {
+      "schema": { "$ref": "#/entities/SeasonAward" },
+      "description": "Permanent historical Player of the Season award winners."
+    },
+    "/champions/{championId}": {
+      "schema": { "$ref": "#/entities/ChampionRecord" },
+      "description": "Permanent historical DCPL season championship winners."
+    },
+    "/recentUpdates/{updateId}": {
+      "schema": { "$ref": "#/entities/RecentUpdate" },
+      "description": "Admin-only change history and undo snapshots for real Firestore rollbacks."
+    }
+  }
+}

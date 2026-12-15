@@ -1,0 +1,66 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // Global default deny safety net
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    function isVerifiedAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'kothapallesaicharan18@gmail.com';
+    }
+
+    function isValidImageFile(maxBytes) {
+      return request.resource != null
+        && request.resource.size > 0
+        && request.resource.size <= maxBytes
+        && request.resource.contentType != null
+        && request.resource.contentType.matches('image/(png|jpeg|webp)');
+    }
+
+    function isSafeFileName(fileName) {
+      return fileName.size() >= 3
+        && fileName.size() <= 128
+        && fileName.matches('^[a-zA-Z0-9_\\-]+\\.(png|jpg|jpeg|webp)$');
+    }
+
+    // Website Logo uploads (max 2 MB, PNG/JPG/JPEG/WebP, admin write only)
+    match /branding/{fileName} {
+      allow read: if true;
+      allow create, update: if isVerifiedAdmin()
+        && isSafeFileName(fileName)
+        && isValidImageFile(2 * 1024 * 1024);
+      allow delete: if isVerifiedAdmin();
+    }
+
+    // Responsive Mobile & Desktop backgrounds (max 5 MB, PNG/JPG/JPEG/WebP, admin write only)
+    match /backgrounds/{fileName} {
+      allow read: if true;
+      allow create, update: if isVerifiedAdmin()
+        && isSafeFileName(fileName)
+        && isValidImageFile(5 * 1024 * 1024);
+      allow delete: if isVerifiedAdmin();
+    }
+
+    // Team emblems & announcement media (max 5 MB, PNG/JPG/JPEG/WebP, admin write only)
+    match /teams/{fileName} {
+      allow read: if true;
+      allow create, update: if isVerifiedAdmin()
+        && isSafeFileName(fileName)
+        && isValidImageFile(5 * 1024 * 1024);
+      allow delete: if isVerifiedAdmin();
+    }
+
+    match /announcements/{fileName} {
+      allow read: if true;
+      allow create, update: if isVerifiedAdmin()
+        && isSafeFileName(fileName)
+        && isValidImageFile(5 * 1024 * 1024);
+      allow delete: if isVerifiedAdmin();
+    }
+  }
+}

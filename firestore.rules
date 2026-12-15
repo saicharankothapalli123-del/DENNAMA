@@ -1,0 +1,963 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 0: Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== PRIMITIVES ====================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptionalBool(data, key) {
+      return !(key in data) || data[key] is bool;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'kothapallesaicharan18@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // ==================== ENTITY VALIDATION BLUEPRINTS ====================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'notificationsEnabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'role', 'favoriteTeamId', 'notificationsEnabled', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isValidString(data.displayName, 1, 80)
+        && isValidString(data.email, 3, 160)
+        && isOptionalString(data, 'photoURL', 500)
+        && (data.role == 'user' || data.role == 'admin')
+        && isOptionalString(data, 'favoriteTeamId', 128)
+        && data.notificationsEnabled is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidString(data.email, 3, 160)
+        && isValidString(data.grantedBy, 1, 128)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSeason(data) {
+      return data.keys().hasAll(['id', 'name', 'year', 'status', 'oversPerInnings', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'name', 'year', 'status', 'oversPerInnings', 'championTeamId', 'runnerUpTeamId', 'mvpPlayerId', 'startDate', 'endDate', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidString(data.name, 2, 80)
+        && data.year is number && data.year >= 2000 && data.year <= 2100
+        && data.status in ['upcoming', 'active', 'completed']
+        && data.oversPerInnings is number && data.oversPerInnings >= 1 && data.oversPerInnings <= 50
+        && isOptionalString(data, 'championTeamId', 128)
+        && isOptionalString(data, 'runnerUpTeamId', 128)
+        && isOptionalString(data, 'mvpPlayerId', 128)
+        && isOptionalString(data, 'startDate', 32)
+        && isOptionalString(data, 'endDate', 32)
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeam(data) {
+      return data.keys().hasAll(['id', 'seasonId', 'name', 'shortName', 'primaryColor', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'seasonId', 'name', 'shortName', 'primaryColor', 'secondaryColor', 'logoUrl', 'captainName', 'homeGround', 'titlesCount', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.seasonId)
+        && isValidString(data.name, 2, 80)
+        && isValidString(data.shortName, 2, 8)
+        && isValidString(data.primaryColor, 3, 20)
+        && isOptionalString(data, 'secondaryColor', 20)
+        && isOptionalString(data, 'logoUrl', 600)
+        && isOptionalString(data, 'captainName', 80)
+        && isOptionalString(data, 'homeGround', 100)
+        && (!('titlesCount' in data) || (data.titlesCount is number && data.titlesCount >= 0 && data.titlesCount <= 50))
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayer(data) {
+      return data.keys().hasAll(['id', 'seasonId', 'teamId', 'name', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'careerId', 'seasonId', 'teamId', 'name', 'role', 'battingStyle', 'bowlingStyle', 'jerseyNumber', 'photoUrl', 'bio', 'hatTricks', 'isHallOfFame', 'hallOfFameNote', 'status', 'statusUpdatedAt', 'statusReason', 'statusHistory', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && (!('careerId' in data) || isValidId(data.careerId))
+        && isValidId(data.seasonId)
+        && isValidId(data.teamId)
+        && isValidString(data.name, 2, 80)
+        && data.role in ['batsman', 'bowler', 'all-rounder', 'wicket-keeper']
+        && isOptionalString(data, 'battingStyle', 60)
+        && isOptionalString(data, 'bowlingStyle', 60)
+        && (!('jerseyNumber' in data) || (data.jerseyNumber is number && data.jerseyNumber >= 0 && data.jerseyNumber <= 999))
+        && isOptionalString(data, 'photoUrl', 600)
+        && isOptionalString(data, 'bio', 300)
+        && (!('hatTricks' in data) || (data.hatTricks is number && data.hatTricks >= 0 && data.hatTricks <= 50))
+        && (!('isHallOfFame' in data) || data.isHallOfFame is bool)
+        && isOptionalString(data, 'hallOfFameNote', 240)
+        && (!('status' in data) || data.status in ['Active', 'Retired', 'Left DCPL', 'Inactive', 'Suspended'])
+        && isOptionalString(data, 'statusUpdatedAt', 40)
+        && isOptionalString(data, 'statusReason', 240)
+        && (!('statusHistory' in data) || (data.statusHistory is list && data.statusHistory.size() <= 25 && (data.statusHistory.size() == 0 || data.statusHistory[0] is map)))
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatch(data) {
+      return data.keys().hasAll(['id', 'seasonId', 'matchNumber', 'stage', 'teamAId', 'teamBId', 'venue', 'scheduledAt', 'status', 'oversLimit', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'seasonId', 'matchNumber', 'stage', 'teamAId', 'teamBId', 'venue', 'scheduledAt', 'status', 'oversLimit', 'tossWinnerId', 'tossDecision', 'winnerTeamId', 'resultSummary', 'manOfTheMatchId', 'inningsA', 'inningsB', 'recentBalls', 'lastUpdatedAt', 'publishedBy', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.seasonId)
+        && data.matchNumber is number && data.matchNumber >= 1 && data.matchNumber <= 500
+        && data.stage in ['league', 'qualifier1', 'eliminator', 'qualifier2', 'final']
+        && isValidId(data.teamAId)
+        && isValidId(data.teamBId)
+        && data.teamAId != data.teamBId
+        && isValidString(data.venue, 2, 120)
+        && isValidString(data.scheduledAt, 4, 40)
+        && data.status in ['scheduled', 'live', 'completed', 'cancelled']
+        && data.oversLimit is number && data.oversLimit >= 1 && data.oversLimit <= 50
+        && isOptionalString(data, 'tossWinnerId', 128)
+        && (!('tossDecision' in data) || data.tossDecision in ['bat', 'bowl', ''])
+        && isOptionalString(data, 'winnerTeamId', 128)
+        && isOptionalString(data, 'resultSummary', 200)
+        && isOptionalString(data, 'manOfTheMatchId', 128)
+        && (!('inningsA' in data) || data.inningsA is map)
+        && (!('inningsB' in data) || data.inningsB is map)
+        && (!('recentBalls' in data) || (data.recentBalls is list && data.recentBalls.size() <= 30 && (data.recentBalls.size() == 0 || data.recentBalls[0] is string)))
+        && isOptionalString(data, 'lastUpdatedAt', 40)
+        && isOptionalString(data, 'publishedBy', 128)
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPerformance(data) {
+      return data.keys().hasAll(['id', 'matchId', 'seasonId', 'teamId', 'playerId', 'runs', 'ballsFaced', 'oversBowled', 'runsConceded', 'wickets', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'matchId', 'seasonId', 'teamId', 'playerId', 'runs', 'ballsFaced', 'fours', 'sixes', 'dismissal', 'oversBowled', 'runsConceded', 'wickets', 'maidens', 'catches', 'stumpings', 'runOuts', 'hatTricks', 'playerOfTheMatch', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.matchId)
+        && isValidId(data.seasonId)
+        && isValidId(data.teamId)
+        && isValidId(data.playerId)
+        && data.runs is number && data.runs >= 0 && data.runs <= 500
+        && data.ballsFaced is number && data.ballsFaced >= 0 && data.ballsFaced <= 400
+        && (!('fours' in data) || (data.fours is number && data.fours >= 0 && data.fours <= 100))
+        && (!('sixes' in data) || (data.sixes is number && data.sixes >= 0 && data.sixes <= 100))
+        && isOptionalString(data, 'dismissal', 100)
+        && data.oversBowled is number && data.oversBowled >= 0 && data.oversBowled <= 50
+        && data.runsConceded is number && data.runsConceded >= 0 && data.runsConceded <= 300
+        && data.wickets is number && data.wickets >= 0 && data.wickets <= 10
+        && (!('maidens' in data) || (data.maidens is number && data.maidens >= 0 && data.maidens <= 50))
+        && (!('catches' in data) || (data.catches is number && data.catches >= 0 && data.catches <= 10))
+        && (!('stumpings' in data) || (data.stumpings is number && data.stumpings >= 0 && data.stumpings <= 10))
+        && (!('runOuts' in data) || (data.runOuts is number && data.runOuts >= 0 && data.runOuts <= 10))
+        && (!('hatTricks' in data) || (data.hatTricks is number && data.hatTricks >= 0 && data.hatTricks <= 5))
+        && isOptionalBool(data, 'playerOfTheMatch')
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidManualPlayerStat(data) {
+      return data.keys().hasAll([
+          'id', 'careerId', 'playerName', 'seasonId', 'seasonName',
+          'matchesPlayed', 'matchesWon', 'matchesLost', 'runs', 'wickets',
+          'highestScore', 'highestScoreNotOut', 'bestBowlingWickets', 'bestBowlingRuns',
+          'playerOfTheMatchAwards', 'hatTricks', 'fifties', 'hundreds', 'catches',
+          'overrideAutoCalc', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'careerId', 'playerId', 'playerName', 'seasonId', 'seasonName', 'teamName',
+          'matchesPlayed', 'matchesWon', 'matchesLost', 'runs', 'wickets',
+          'battingAverage', 'strikeRate', 'bowlingAverage', 'economyRate',
+          'highestScore', 'highestScoreNotOut', 'bestBowlingWickets', 'bestBowlingRuns',
+          'playerOfTheMatchAwards', 'hatTricks', 'fifties', 'hundreds', 'catches',
+          'notes', 'overrideAutoCalc', 'manualRankOverride', 'manualRatingOverride',
+          'isDemo', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.careerId)
+        && (!('playerId' in data) || isValidId(data.playerId))
+        && isValidString(data.playerName, 2, 80)
+        && isValidId(data.seasonId)
+        && isValidString(data.seasonName, 2, 80)
+        && isOptionalString(data, 'teamName', 80)
+        && data.matchesPlayed is number && data.matchesPlayed >= 0 && data.matchesPlayed <= 2000
+        && data.matchesWon is number && data.matchesWon >= 0 && data.matchesWon <= 2000
+        && data.matchesLost is number && data.matchesLost >= 0 && data.matchesLost <= 2000
+        && data.runs is number && data.runs >= 0 && data.runs <= 100000
+        && data.wickets is number && data.wickets >= 0 && data.wickets <= 5000
+        && (!('battingAverage' in data) || (data.battingAverage is number && data.battingAverage >= 0 && data.battingAverage <= 1000))
+        && (!('strikeRate' in data) || (data.strikeRate is number && data.strikeRate >= 0 && data.strikeRate <= 1000))
+        && (!('bowlingAverage' in data) || (data.bowlingAverage is number && data.bowlingAverage >= 0 && data.bowlingAverage <= 1000))
+        && (!('economyRate' in data) || (data.economyRate is number && data.economyRate >= 0 && data.economyRate <= 100))
+        && data.highestScore is number && data.highestScore >= 0 && data.highestScore <= 500
+        && data.highestScoreNotOut is bool
+        && data.bestBowlingWickets is number && data.bestBowlingWickets >= 0 && data.bestBowlingWickets <= 10
+        && data.bestBowlingRuns is number && data.bestBowlingRuns >= 0 && data.bestBowlingRuns <= 300
+        && data.playerOfTheMatchAwards is number && data.playerOfTheMatchAwards >= 0 && data.playerOfTheMatchAwards <= 500
+        && data.hatTricks is number && data.hatTricks >= 0 && data.hatTricks <= 100
+        && data.fifties is number && data.fifties >= 0 && data.fifties <= 500
+        && data.hundreds is number && data.hundreds >= 0 && data.hundreds <= 500
+        && data.catches is number && data.catches >= 0 && data.catches <= 1000
+        && isOptionalString(data, 'notes', 400)
+        && data.overrideAutoCalc is bool
+        && (!('manualRankOverride' in data) || (data.manualRankOverride is number && data.manualRankOverride >= 1 && data.manualRankOverride <= 500))
+        && (!('manualRatingOverride' in data) || (data.manualRatingOverride is number && data.manualRatingOverride >= 0 && data.manualRatingOverride <= 100000))
+        && isOptionalBool(data, 'isDemo')
+        && isOptionalString(data, 'updatedBy', 128)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStanding(data) {
+      return data.keys().hasAll(['id', 'seasonId', 'teamId', 'played', 'won', 'lost', 'points', 'netRunRate', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'seasonId', 'teamId', 'teamName', 'played', 'won', 'lost', 'tied', 'noResult', 'points', 'netRunRate', 'runsScored', 'oversFaced', 'runsConceded', 'oversBowled', 'form', 'manualOverride', 'manualNote', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.seasonId)
+        && isValidId(data.teamId)
+        && isOptionalString(data, 'teamName', 80)
+        && data.played is number && data.played >= 0 && data.played <= 200
+        && data.won is number && data.won >= 0 && data.won <= 200
+        && data.lost is number && data.lost >= 0 && data.lost <= 200
+        && (!('tied' in data) || (data.tied is number && data.tied >= 0 && data.tied <= 100))
+        && (!('noResult' in data) || (data.noResult is number && data.noResult >= 0 && data.noResult <= 100))
+        && data.points is number && data.points >= 0 && data.points <= 500
+        && data.netRunRate is number && data.netRunRate >= -50 && data.netRunRate <= 50
+        && (!('runsScored' in data) || data.runsScored is number)
+        && (!('oversFaced' in data) || data.oversFaced is number)
+        && (!('runsConceded' in data) || data.runsConceded is number)
+        && (!('oversBowled' in data) || data.oversBowled is number)
+        && (!('form' in data) || (data.form is list && data.form.size() <= 10 && (data.form.size() == 0 || data.form[0] is string)))
+        && isOptionalBool(data, 'manualOverride')
+        && isOptionalString(data, 'manualNote', 200)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.keys().hasAll(['id', 'title', 'body', 'category', 'pinned', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'seasonId', 'title', 'body', 'category', 'imageUrl', 'pinned', 'publishedBy', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isOptionalString(data, 'seasonId', 128)
+        && isValidString(data.title, 3, 140)
+        && isValidString(data.body, 3, 2000)
+        && data.category in ['general', 'schedule', 'result', 'season', 'important']
+        && isOptionalString(data, 'imageUrl', 600)
+        && data.pinned is bool
+        && isOptionalString(data, 'publishedBy', 128)
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNotificationItem(data) {
+      return data.keys().hasAll(['id', 'type', 'title', 'body', 'targetPath', 'dedupeKey', 'createdAt'])
+        && data.keys().hasOnly(['id', 'type', 'title', 'body', 'targetPath', 'matchId', 'seasonId', 'dedupeKey', 'isDemo', 'createdAt'])
+        && isValidId(data.id)
+        && data.type in ['new_match', 'schedule_change', 'cancellation', 'live_update', 'match_result', 'announcement', 'new_season', 'important']
+        && isValidString(data.title, 2, 120)
+        && isValidString(data.body, 2, 400)
+        && isValidString(data.targetPath, 1, 200)
+        && isOptionalString(data, 'matchId', 128)
+        && isOptionalString(data, 'seasonId', 128)
+        && isValidString(data.dedupeKey, 2, 160)
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPushSubscription(data) {
+      return data.keys().hasAll(['id', 'uid', 'endpoint', 'enabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'endpoint', 'keys', 'enabled', 'topics', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.uid)
+        && isValidString(data.endpoint, 10, 1000)
+        && (!('keys' in data) || data.keys is map)
+        && data.enabled is bool
+        && (!('topics' in data) || (data.topics is list && data.topics.size() <= 12 && (data.topics.size() == 0 || data.topics[0] is string)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSetting(data) {
+      return data.keys().hasAll(['id', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'mobileBackgroundUrl', 'desktopBackgroundUrl',
+          'defaultMobileBackgroundUrl', 'defaultDesktopBackgroundUrl',
+          'overlayOpacity', 'appName', 'tagline', 'primaryColor', 'accentColor',
+          'logoUrl', 'bannerUrl', 'activeSeasonId', 'homepageSections',
+          'pwaInstallHeadline', 'pwaInstallNote', 'rulesSections', 'demoCleared',
+          'updatedBy', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isOptionalString(data, 'mobileBackgroundUrl', 2000)
+        && isOptionalString(data, 'desktopBackgroundUrl', 2000)
+        && isOptionalString(data, 'defaultMobileBackgroundUrl', 500)
+        && isOptionalString(data, 'defaultDesktopBackgroundUrl', 500)
+        && (!('overlayOpacity' in data) || (data.overlayOpacity is number && data.overlayOpacity >= 0 && data.overlayOpacity <= 0.95))
+        && isOptionalString(data, 'appName', 80)
+        && isOptionalString(data, 'tagline', 160)
+        && isOptionalString(data, 'primaryColor', 24)
+        && isOptionalString(data, 'accentColor', 24)
+        && isOptionalString(data, 'logoUrl', 1000)
+        && isOptionalString(data, 'bannerUrl', 1000)
+        && isOptionalString(data, 'activeSeasonId', 128)
+        && (!('homepageSections' in data) || data.homepageSections is map)
+        && isOptionalString(data, 'pwaInstallHeadline', 120)
+        && isOptionalString(data, 'pwaInstallNote', 300)
+        && (!('rulesSections' in data) || (data.rulesSections is list && data.rulesSections.size() <= 30 && (data.rulesSections.size() == 0 || data.rulesSections[0] is map)))
+        && isOptionalBool(data, 'demoCleared')
+        && isOptionalString(data, 'updatedBy', 128)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorUid', 'actorEmail', 'action', 'entityType', 'entityId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorUid', 'actorEmail', 'action', 'entityType', 'entityId', 'summary', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.actorUid)
+        && data.actorUid == request.auth.uid
+        && isValidString(data.actorEmail, 3, 160)
+        && isValidString(data.action, 2, 80)
+        && isValidString(data.entityType, 2, 60)
+        && isValidString(data.entityId, 1, 128)
+        && isValidString(data.summary, 2, 300)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidBackupSnapshot(data) {
+      return data.keys().hasAll(['id', 'label', 'seasonCount', 'teamCount', 'matchCount', 'createdBy', 'createdAt'])
+        && data.keys().hasOnly(['id', 'label', 'seasonCount', 'teamCount', 'matchCount', 'createdBy', 'createdAt'])
+        && isValidId(data.id)
+        && isValidString(data.label, 2, 120)
+        && data.seasonCount is number && data.seasonCount >= 0
+        && data.teamCount is number && data.teamCount >= 0
+        && data.matchCount is number && data.matchCount >= 0
+        && isValidString(data.createdBy, 3, 160)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidDuoTeam(data) {
+      return data.keys().hasAll(['id', 'seasonId', 'name', 'shortName', 'primaryColor', 'player1Name', 'player2Name', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'seasonId', 'name', 'shortName', 'primaryColor', 'player1Name', 'player2Name', 'homeGround', 'logoUrl', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.seasonId)
+        && isValidString(data.name, 2, 80)
+        && isValidString(data.shortName, 2, 8)
+        && isValidString(data.primaryColor, 3, 20)
+        && isValidString(data.player1Name, 2, 80)
+        && isValidString(data.player2Name, 2, 80)
+        && data.player1Name != data.player2Name
+        && isOptionalString(data, 'homeGround', 100)
+        && isOptionalString(data, 'logoUrl', 600)
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDuoMatch(data) {
+      return data.keys().hasAll(['id', 'seasonId', 'matchNumber', 'stage', 'duoTeamAId', 'duoTeamBId', 'teamAPlayerSlot', 'teamAPlayerName', 'teamBPlayerSlot', 'teamBPlayerName', 'venue', 'scheduledAt', 'status', 'oversLimit', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'seasonId', 'matchNumber', 'stage', 'duoTeamAId', 'duoTeamBId', 'teamAPlayerSlot', 'teamAPlayerName', 'teamBPlayerSlot', 'teamBPlayerName', 'venue', 'scheduledAt', 'status', 'oversLimit', 'winnerTeamId', 'resultSummary', 'inningsA', 'inningsB', 'lastUpdatedAt', 'publishedBy', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.seasonId)
+        && data.matchNumber is number && data.matchNumber >= 1 && data.matchNumber <= 500
+        && data.stage in ['league', 'qualifier1', 'eliminator', 'qualifier2', 'final']
+        && isValidId(data.duoTeamAId)
+        && isValidId(data.duoTeamBId)
+        && data.duoTeamAId != data.duoTeamBId
+        && data.teamAPlayerSlot in [1, 2]
+        && isValidString(data.teamAPlayerName, 2, 80)
+        && data.teamBPlayerSlot in [1, 2]
+        && isValidString(data.teamBPlayerName, 2, 80)
+        && isValidString(data.venue, 2, 120)
+        && isValidString(data.scheduledAt, 4, 40)
+        && data.status in ['scheduled', 'completed', 'cancelled']
+        && data.oversLimit is number && data.oversLimit >= 1 && data.oversLimit <= 50
+        && isOptionalString(data, 'winnerTeamId', 128)
+        && isOptionalString(data, 'resultSummary', 200)
+        && (!('inningsA' in data) || data.inningsA is map)
+        && (!('inningsB' in data) || data.inningsB is map)
+        && isOptionalString(data, 'lastUpdatedAt', 40)
+        && isOptionalString(data, 'publishedBy', 128)
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDuoStanding(data) {
+      return data.keys().hasAll(['id', 'seasonId', 'duoTeamId', 'played', 'won', 'lost', 'points', 'netRunRate', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'seasonId', 'duoTeamId', 'duoTeamName', 'player1Name', 'player2Name', 'played', 'won', 'lost', 'tied', 'noResult', 'points', 'netRunRate', 'runsScored', 'oversFaced', 'runsConceded', 'oversBowled', 'form', 'manualOverride', 'manualNote', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.seasonId)
+        && isValidId(data.duoTeamId)
+        && isOptionalString(data, 'duoTeamName', 80)
+        && isOptionalString(data, 'player1Name', 80)
+        && isOptionalString(data, 'player2Name', 80)
+        && data.played is number && data.played >= 0 && data.played <= 200
+        && data.won is number && data.won >= 0 && data.won <= 200
+        && data.lost is number && data.lost >= 0 && data.lost <= 200
+        && (!('tied' in data) || (data.tied is number && data.tied >= 0 && data.tied <= 100))
+        && (!('noResult' in data) || (data.noResult is number && data.noResult >= 0 && data.noResult <= 100))
+        && data.points is number && data.points >= 0 && data.points <= 500
+        && data.netRunRate is number && data.netRunRate >= -50 && data.netRunRate <= 50
+        && (!('runsScored' in data) || data.runsScored is number)
+        && (!('oversFaced' in data) || data.oversFaced is number)
+        && (!('runsConceded' in data) || data.runsConceded is number)
+        && (!('oversBowled' in data) || data.oversBowled is number)
+        && (!('form' in data) || (data.form is list && data.form.size() <= 10 && (data.form.size() == 0 || data.form[0] is string)))
+        && isOptionalBool(data, 'manualOverride')
+        && isOptionalString(data, 'manualNote', 200)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSeasonAward(data) {
+      return data.keys().hasAll(['id', 'seasonId', 'seasonName', 'seasonNumber', 'year', 'playerId', 'careerId', 'playerName', 'runs', 'wickets', 'matchesPlayed', 'winPercentage', 'description', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'seasonId', 'seasonName', 'seasonNumber', 'year', 'awardType', 'playerId', 'careerId', 'playerName', 'teamName', 'runs', 'wickets', 'matchesPlayed', 'winPercentage', 'description', 'published', 'publishedBy', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.seasonId)
+        && isValidString(data.seasonName, 2, 80)
+        && data.seasonNumber is number && data.seasonNumber >= 1 && data.seasonNumber <= 200
+        && data.year is number && data.year >= 2000 && data.year <= 2100
+        && isOptionalString(data, 'awardType', 60)
+        && isValidId(data.playerId)
+        && isValidId(data.careerId)
+        && isValidString(data.playerName, 2, 80)
+        && isOptionalString(data, 'teamName', 80)
+        && data.runs is number && data.runs >= 0 && data.runs <= 20000
+        && data.wickets is number && data.wickets >= 0 && data.wickets <= 1000
+        && data.matchesPlayed is number && data.matchesPlayed >= 0 && data.matchesPlayed <= 500
+        && data.winPercentage is number && data.winPercentage >= 0 && data.winPercentage <= 100
+        && isValidString(data.description, 3, 500)
+        && data.published is bool
+        && isOptionalString(data, 'publishedBy', 128)
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChampionRecord(data) {
+      return data.keys().hasAll(['id', 'seasonId', 'seasonName', 'seasonNumber', 'year', 'competition', 'championTeamId', 'championTeamName', 'championPlayers', 'confirmed', 'published', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'seasonId', 'seasonName', 'seasonNumber', 'year', 'competition', 'championTeamId', 'championTeamName', 'championPlayers', 'runnerUpTeamName', 'notes', 'confirmed', 'published', 'publishedBy', 'isDemo', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.seasonId)
+        && isValidString(data.seasonName, 2, 80)
+        && data.seasonNumber is number && data.seasonNumber >= 1 && data.seasonNumber <= 200
+        && data.year is number && data.year >= 2000 && data.year <= 2100
+        && data.competition in ['normal', 'duo']
+        && isValidId(data.championTeamId)
+        && isValidString(data.championTeamName, 2, 80)
+        && data.championPlayers is list && data.championPlayers.size() <= 12 && (data.championPlayers.size() == 0 || data.championPlayers[0] is string)
+        && isOptionalString(data, 'runnerUpTeamName', 80)
+        && isOptionalString(data, 'notes', 400)
+        && data.confirmed is bool
+        && data.published is bool
+        && isOptionalString(data, 'publishedBy', 128)
+        && isOptionalBool(data, 'isDemo')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecentUpdate(data) {
+      return data.keys().hasAll(['id', 'action', 'entityType', 'entityId', 'recordName', 'summary', 'collectionName', 'actorName', 'canUndo', 'undone', 'createdAt'])
+        && data.keys().hasOnly(['id', 'action', 'entityType', 'entityId', 'recordName', 'summary', 'collectionName', 'actorName', 'canUndo', 'undone', 'undoneAt', 'beforeSnapshot', 'afterSnapshot', 'batchDocRefs', 'createdAt'])
+        && isValidId(data.id)
+        && data.action in ['create', 'update', 'delete', 'status_change', 'import', 'restore', 'revert']
+        && data.entityType in ['season', 'team', 'duoTeam', 'player', 'match', 'duoMatch', 'performance', 'manualPlayerStat', 'standing', 'duoStanding', 'champion', 'seasonAward', 'announcement', 'import_batch']
+        && isValidString(data.entityId, 1, 128)
+        && isValidString(data.recordName, 1, 140)
+        && isValidString(data.summary, 2, 400)
+        && data.collectionName in ['seasons', 'teams', 'duoTeams', 'players', 'matches', 'duoMatches', 'performances', 'manualPlayerStats', 'standings', 'duoStandings', 'champions', 'seasonAwards', 'announcements', 'multi']
+        && isValidString(data.actorName, 2, 128)
+        && data.canUndo is bool
+        && data.undone is bool
+        && isOptionalString(data, 'undoneAt', 40)
+        && (!('beforeSnapshot' in data) || data.beforeSnapshot is map)
+        && (!('afterSnapshot' in data) || data.afterSnapshot is map)
+        && (!('batchDocRefs' in data) || (data.batchDocRefs is list && data.batchDocRefs.size() <= 200 && (data.batchDocRefs.size() == 0 || data.batchDocRefs[0] is map)))
+        && data.createdAt is timestamp;
+    }
+
+    // ==================== CONNECTION PROBE ====================
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    // ==================== USERS (PII ISOLATED) ====================
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId)
+        && isSignedIn()
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().role == 'user') ||
+          isAdmin()
+        );
+      allow update: if isValidId(userId)
+        && isSignedIn()
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'favoriteTeamId', 'notificationsEnabled', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // ==================== ADMINS REGISTRY ====================
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId)
+        && isAdmin()
+        && isValidAdminRecord(incoming())
+        && incoming().uid == adminId
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(adminId) && isAdmin() && adminId != request.auth.uid;
+    }
+
+    // ==================== PUBLIC TOURNAMENT DATA (ADMIN-MANAGED) ====================
+    match /seasons/{seasonId} {
+      allow get: if isValidId(seasonId);
+      allow list: if true;
+      allow create: if isValidId(seasonId)
+        && isValidSeason(incoming())
+        && incoming().id == seasonId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(seasonId)
+        && isValidSeason(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'year', 'status', 'oversPerInnings', 'championTeamId', 'runnerUpTeamId', 'mvpPlayerId', 'startDate', 'endDate', 'isDemo', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(seasonId) && isAdmin();
+    }
+
+    match /teams/{teamId} {
+      allow get: if isValidId(teamId);
+      allow list: if true;
+      allow create: if isValidId(teamId)
+        && isValidTeam(incoming())
+        && incoming().id == teamId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(teamId)
+        && isValidTeam(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['seasonId', 'name', 'shortName', 'primaryColor', 'secondaryColor', 'logoUrl', 'captainName', 'homeGround', 'titlesCount', 'isDemo', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(teamId) && isAdmin();
+    }
+
+    match /players/{playerId} {
+      allow get: if isValidId(playerId);
+      allow list: if true;
+      allow create: if isValidId(playerId)
+        && isValidPlayer(incoming())
+        && incoming().id == playerId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(playerId)
+        && isValidPlayer(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['careerId', 'seasonId', 'teamId', 'name', 'role', 'battingStyle', 'bowlingStyle', 'jerseyNumber', 'photoUrl', 'bio', 'hatTricks', 'isHallOfFame', 'hallOfFameNote', 'status', 'statusUpdatedAt', 'statusReason', 'statusHistory', 'isDemo', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(playerId) && isAdmin();
+    }
+
+    match /matches/{matchId} {
+      allow get: if isValidId(matchId);
+      allow list: if true;
+      allow create: if isValidId(matchId)
+        && isValidMatch(incoming())
+        && incoming().id == matchId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(matchId)
+        && isValidMatch(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().status != 'completed' || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'seasonId', 'matchNumber', 'stage', 'teamAId', 'teamBId', 'venue',
+          'scheduledAt', 'status', 'oversLimit', 'tossWinnerId', 'tossDecision',
+          'winnerTeamId', 'resultSummary', 'manOfTheMatchId', 'inningsA', 'inningsB',
+          'recentBalls', 'lastUpdatedAt', 'publishedBy', 'isDemo', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(matchId) && isAdmin();
+    }
+
+    match /performances/{performanceId} {
+      allow get: if isValidId(performanceId);
+      allow list: if true;
+      allow create: if isValidId(performanceId)
+        && isValidPerformance(incoming())
+        && incoming().id == performanceId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(performanceId)
+        && isValidPerformance(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'teamId', 'runs', 'ballsFaced', 'fours', 'sixes', 'dismissal',
+          'oversBowled', 'runsConceded', 'wickets', 'maidens',
+          'catches', 'stumpings', 'runOuts', 'hatTricks', 'playerOfTheMatch', 'isDemo', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(performanceId) && isAdmin();
+    }
+
+    match /manualPlayerStats/{statId} {
+      allow get: if isValidId(statId);
+      allow list: if true;
+      allow create: if isValidId(statId)
+        && isValidManualPlayerStat(incoming())
+        && incoming().id == statId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(statId)
+        && isValidManualPlayerStat(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'careerId', 'playerId', 'playerName', 'seasonId', 'seasonName', 'teamName',
+          'matchesPlayed', 'matchesWon', 'matchesLost', 'runs', 'wickets',
+          'battingAverage', 'strikeRate', 'bowlingAverage', 'economyRate',
+          'highestScore', 'highestScoreNotOut', 'bestBowlingWickets', 'bestBowlingRuns',
+          'playerOfTheMatchAwards', 'hatTricks', 'fifties', 'hundreds', 'catches',
+          'notes', 'overrideAutoCalc', 'manualRankOverride', 'manualRatingOverride',
+          'isDemo', 'updatedBy', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(statId) && isAdmin();
+    }
+
+    match /standings/{standingId} {
+      allow get: if isValidId(standingId);
+      allow list: if true;
+      allow create: if isValidId(standingId)
+        && isValidStanding(incoming())
+        && incoming().id == standingId
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(standingId)
+        && isValidStanding(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'teamName', 'played', 'won', 'lost', 'tied', 'noResult',
+          'points', 'netRunRate', 'runsScored', 'oversFaced',
+          'runsConceded', 'oversBowled', 'form', 'manualOverride', 'manualNote', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(standingId) && isAdmin();
+    }
+
+    // ==================== DUO CHAMPIONSHIP COLLECTIONS (SEPARATE COMPETITION) ====================
+    match /duoTeams/{duoTeamId} {
+      allow get: if isValidId(duoTeamId);
+      allow list: if true;
+      allow create: if isValidId(duoTeamId)
+        && isValidDuoTeam(incoming())
+        && incoming().id == duoTeamId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(duoTeamId)
+        && isValidDuoTeam(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'seasonId', 'name', 'shortName', 'primaryColor',
+          'player1Name', 'player2Name', 'homeGround', 'logoUrl', 'isDemo', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(duoTeamId) && isAdmin();
+    }
+
+    match /duoMatches/{duoMatchId} {
+      allow get: if isValidId(duoMatchId);
+      allow list: if true;
+      allow create: if isValidId(duoMatchId)
+        && isValidDuoMatch(incoming())
+        && incoming().id == duoMatchId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(duoMatchId)
+        && isValidDuoMatch(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().status != 'completed' || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'seasonId', 'matchNumber', 'stage', 'duoTeamAId', 'duoTeamBId',
+          'teamAPlayerSlot', 'teamAPlayerName', 'teamBPlayerSlot', 'teamBPlayerName',
+          'venue', 'scheduledAt', 'status', 'oversLimit', 'winnerTeamId', 'resultSummary',
+          'inningsA', 'inningsB', 'lastUpdatedAt', 'publishedBy', 'isDemo', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(duoMatchId) && isAdmin();
+    }
+
+    match /duoStandings/{standingId} {
+      allow get: if isValidId(standingId);
+      allow list: if true;
+      allow create: if isValidId(standingId)
+        && isValidDuoStanding(incoming())
+        && incoming().id == standingId
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(standingId)
+        && isValidDuoStanding(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'duoTeamName', 'player1Name', 'player2Name', 'played', 'won', 'lost',
+          'tied', 'noResult', 'points', 'netRunRate', 'runsScored', 'oversFaced',
+          'runsConceded', 'oversBowled', 'form', 'manualOverride', 'manualNote', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(standingId) && isAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId);
+      allow list: if true;
+      allow create: if isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().id == announcementId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(announcementId)
+        && isValidAnnouncement(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['seasonId', 'title', 'body', 'category', 'imageUrl', 'pinned', 'publishedBy', 'isDemo', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId);
+      allow list: if true;
+      allow create: if isValidId(notificationId)
+        && isValidNotificationItem(incoming())
+        && incoming().id == notificationId
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if false;
+      allow delete: if isValidId(notificationId) && isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId);
+      allow list: if true;
+      allow create: if isValidId(settingId)
+        && isValidSiteSetting(incoming())
+        && incoming().id == settingId
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(settingId)
+        && isValidSiteSetting(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'mobileBackgroundUrl', 'desktopBackgroundUrl',
+          'defaultMobileBackgroundUrl', 'defaultDesktopBackgroundUrl',
+          'overlayOpacity', 'appName', 'tagline', 'primaryColor', 'accentColor',
+          'logoUrl', 'bannerUrl', 'activeSeasonId', 'homepageSections',
+          'pwaInstallHeadline', 'pwaInstallNote', 'rulesSections', 'demoCleared',
+          'updatedBy', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if false;
+    }
+
+    // ==================== PUSH SUBSCRIPTIONS (OWNER ISOLATED) ====================
+    match /pushSubscriptions/{subId} {
+      allow get: if isValidId(subId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isValidId(subId)
+        && isSignedIn()
+        && isValidPushSubscription(incoming())
+        && incoming().id == subId
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(subId)
+        && isSignedIn()
+        && isValidPushSubscription(incoming())
+        && incoming().id == existing().id
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().uid == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['endpoint', 'keys', 'enabled', 'topics', 'updatedAt']);
+      allow delete: if isValidId(subId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
+    }
+
+    // ==================== AUDIT LOGS (APPEND-ONLY ADMIN) ====================
+    match /auditLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId)
+        && isValidAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update, delete: if false;
+    }
+
+    // ==================== BACKUP SNAPSHOTS (ADMIN-ONLY) ====================
+    match /backups/{backupId} {
+      allow get: if isValidId(backupId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(backupId)
+        && isValidBackupSnapshot(incoming())
+        && incoming().id == backupId
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if false;
+      allow delete: if isValidId(backupId) && isAdmin();
+    }
+
+    // ==================== SEASON AWARDS (PERMANENT ARCHIVE) ====================
+    match /seasonAwards/{awardId} {
+      allow get: if isValidId(awardId);
+      allow list: if true;
+      allow create: if isValidId(awardId)
+        && isValidSeasonAward(incoming())
+        && incoming().id == awardId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(awardId)
+        && isValidSeasonAward(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'seasonId', 'seasonName', 'seasonNumber', 'year', 'awardType', 'playerId', 'careerId',
+          'playerName', 'teamName', 'runs', 'wickets', 'matchesPlayed',
+          'winPercentage', 'description', 'published', 'publishedBy', 'isDemo', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(awardId) && isAdmin();
+    }
+
+    // ==================== DCPL CHAMPIONS HISTORY (PERMANENT ARCHIVE) ====================
+    match /champions/{championId} {
+      allow get: if isValidId(championId);
+      allow list: if true;
+      allow create: if isValidId(championId)
+        && isValidChampionRecord(incoming())
+        && incoming().id == championId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isValidId(championId)
+        && isValidChampionRecord(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'seasonId', 'seasonName', 'seasonNumber', 'year', 'competition',
+          'championTeamId', 'championTeamName', 'championPlayers',
+          'runnerUpTeamName', 'notes', 'confirmed', 'published', 'publishedBy', 'isDemo', 'updatedAt'
+        ])
+        && isAdmin();
+      allow delete: if isValidId(championId) && isAdmin();
+    }
+
+    // ==================== RECENT UPDATES & UNDO SNAPSHOTS (ADMIN-ONLY) ====================
+    match /recentUpdates/{updateId} {
+      allow get: if isValidId(updateId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(updateId)
+        && isValidRecentUpdate(incoming())
+        && incoming().id == updateId
+        && incoming().createdAt == request.time
+        && isAdmin();
+      allow update: if isValidId(updateId)
+        && isValidRecentUpdate(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['undone', 'undoneAt', 'canUndo'])
+        && isAdmin();
+      allow delete: if isValidId(updateId) && isAdmin();
+    }
+  }
+}
